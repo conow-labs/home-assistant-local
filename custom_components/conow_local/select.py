@@ -11,6 +11,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .device.coordinator import ConowLocalCoordinator
 from .device.descriptions import build_device_info, build_select_description
 from .device.guard import async_refuse_device_write
+from .device.single_write import async_write_single_register, user_initiated
 from .maps.entity_model import SELECT, EntitySpec, specs_for_platform
 
 
@@ -42,8 +43,13 @@ class ConowSelect(CoordinatorEntity[ConowLocalCoordinator], SelectEntity):
         return display if display in options else None
 
     async def async_select_option(self, option: str) -> None:
-        """Refuse single-register writes from the device page."""
-        async_refuse_device_write(self.hass, self._entry)
+        """Write from automations/scripts; refuse the device page."""
+        if user_initiated(self):
+            async_refuse_device_write(self.hass, self._entry)
+            return
+        await async_write_single_register(
+            self.hass, self._entry, self._spec.register, option
+        )
 
 
 async def async_setup_entry(

@@ -13,6 +13,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .device.coordinator import ConowLocalCoordinator
 from .device.descriptions import build_device_info, build_time_description
 from .device.guard import async_refuse_device_write
+from .device.single_write import async_write_single_register, user_initiated
 from .maps.entity_model import TIME, EntitySpec, specs_for_platform
 
 
@@ -48,8 +49,16 @@ class ConowTime(CoordinatorEntity[ConowLocalCoordinator], TimeEntity):
         return dt_time(hour=hour, minute=minute)
 
     async def async_set_value(self, value: dt_time) -> None:
-        """Refuse single-register writes from the device page."""
-        async_refuse_device_write(self.hass, self._entry)
+        """Write from automations/scripts; refuse the device page."""
+        if user_initiated(self):
+            async_refuse_device_write(self.hass, self._entry)
+            return
+        await async_write_single_register(
+            self.hass,
+            self._entry,
+            self._spec.register,
+            f"{value.hour:02d}:{value.minute:02d}",
+        )
 
 
 async def async_setup_entry(

@@ -15,6 +15,7 @@ from .device.descriptions import (
     display_value,
 )
 from .device.guard import async_refuse_device_write
+from .device.single_write import async_write_single_register, user_initiated
 from .maps.entity_model import NUMBER, EntitySpec, specs_for_platform
 
 
@@ -46,8 +47,13 @@ class ConowNumber(CoordinatorEntity[ConowLocalCoordinator], NumberEntity):
         return display_value(self._spec.register, value)
 
     async def async_set_native_value(self, value: float) -> None:
-        """Refuse single-register writes from the device page."""
-        async_refuse_device_write(self.hass, self._entry)
+        """Write from automations/scripts; refuse the device page."""
+        if user_initiated(self):
+            async_refuse_device_write(self.hass, self._entry)
+            return
+        await async_write_single_register(
+            self.hass, self._entry, self._spec.register, value
+        )
 
 
 async def async_setup_entry(

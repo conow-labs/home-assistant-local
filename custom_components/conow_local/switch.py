@@ -11,6 +11,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .device.coordinator import ConowLocalCoordinator
 from .device.descriptions import build_device_info, build_switch_description
 from .device.guard import async_refuse_device_write
+from .device.single_write import async_write_single_register, user_initiated
 from .maps.entity_model import SWITCH, EntitySpec, specs_for_platform
 
 
@@ -42,12 +43,20 @@ class ConowSwitch(CoordinatorEntity[ConowLocalCoordinator], SwitchEntity):
         return bool(raw)
 
     async def async_turn_on(self, **kwargs: object) -> None:
-        """Refuse single-register writes from the device page."""
-        async_refuse_device_write(self.coordinator.hass, self._entry)
+        """Write 1 when enabled, otherwise point at the panel."""
+        await self._write(1)
 
     async def async_turn_off(self, **kwargs: object) -> None:
-        """Refuse single-register writes from the device page."""
-        async_refuse_device_write(self.coordinator.hass, self._entry)
+        """Write 0 when enabled, otherwise point at the panel."""
+        await self._write(0)
+
+    async def _write(self, value: int) -> None:
+        if user_initiated(self):
+            async_refuse_device_write(self.coordinator.hass, self._entry)
+            return
+        await async_write_single_register(
+            self.coordinator.hass, self._entry, self._spec.register, value
+        )
 
 
 async def async_setup_entry(
